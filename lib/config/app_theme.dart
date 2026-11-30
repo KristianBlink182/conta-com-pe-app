@@ -18,18 +18,11 @@ class ContaTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: ContaColors.navyDeep,
+    cardColor: ContaColors.navyCard,
     colorScheme: const ColorScheme.dark(
       primary: ContaColors.tealBright,
       secondary: ContaColors.orangeAcc,
       surface: ContaColors.navyCard,
-    ),
-    cardTheme: CardTheme(
-      color: ContaColors.navyCard,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: ContaColors.navyBorder, width: 1),
-      ),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: ContaColors.navyCard,
@@ -42,18 +35,11 @@ class ContaTheme {
     useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: ContaColors.lightBg,
+    cardColor: Colors.white,
     colorScheme: const ColorScheme.light(
       primary: ContaColors.tealMain,
       secondary: ContaColors.orangeAcc,
       surface: Colors.white,
-    ),
-    cardTheme: CardTheme(
-      color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFFCBD5E1), width: 1),
-      ),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
