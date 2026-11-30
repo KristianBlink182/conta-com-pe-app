@@ -1,0 +1,38 @@
+workflows:
+  ios-testflight:
+    name: conta.com.pe TestFlight (6840469901)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Codemagic_Apple_Key
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: pe.com.conta.cliente
+      vars:
+        APP_STORE_APPLE_ID: 6840469901
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Obtener paquetes Flutter
+        script: |
+          flutter pub get
+      - name: Instalar CocoaPods iOS
+        script: |
+          find . -name "Podfile" -execdir pod install \;
+      - name: Configurar firma automática Xcode
+        script: |
+          xcode-project use-profiles
+      - name: Compilar IPA para TestFlight
+        script: |
+          flutter build ipa --release \
+            --build-name=1.0.0 \
+            --build-number=$(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID") + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
