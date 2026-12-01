@@ -47,5 +47,9 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>conta.com.pe usa la cámara para fotografiar tus boletas, facturas y constancias de pago para enviarlas a tu contador.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>conta.com.pe accede a tu galería para adjuntar comprobantes de compra y capturas de Yape o transferencias.</string>
 </dict>
 </plist>

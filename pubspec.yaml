@@ -1,7 +1,7 @@
 name: cliente_contable_app
 description: "conta.com.pe — Inteligencia Financiera (App Clientes)"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.5.4
@@ -13,7 +13,7 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.5.3
   intl: ^0.20.2
- 
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

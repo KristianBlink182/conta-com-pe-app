@@ -1,9 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // URL de Producción conta.com.pe
   static const String baseUrl = 'https://conta.com.pe/api';
 
   static Future<String?> getToken() async {
@@ -31,10 +31,17 @@ class ApiService {
       final tok = (data['token'] ?? data['access_token']).toString();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('token_cliente', tok);
-      if (data['user'] != null) {
-        await prefs.setString('user_name', (data['user']['name'] ?? 'Gerente').toString());
-        await prefs.setString('user_email', (data['user']['email'] ?? email).toString());
-      }
+      try {
+        final rMe = await http.get(
+          Uri.parse('$baseUrl/mi-perfil-auth'),
+          headers: {'Authorization': 'Bearer $tok', 'Accept': 'application/json'},
+        );
+        if (rMe.statusCode == 200) {
+          final me = jsonDecode(rMe.body);
+          await prefs.setString('user_name', (me['name'] ?? 'Gerente').toString());
+          await prefs.setString('user_email', (me['email'] ?? email).toString());
+        }
+      } catch (_) {}
       return {'ok': true, 'data': data};
     }
     return {'ok': false, 'mensaje': data['message'] ?? data['mensaje'] ?? 'Credenciales incorrectas'};
@@ -52,46 +59,31 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> getLiquidacion(int empresaId, String periodo) async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/dashboard/liquidacion?empresa_id=$empresaId&periodo=$periodo'),
-      headers: await _headers(),
-    );
+    final res = await http.get(Uri.parse('$baseUrl/dashboard/liquidacion?empresa_id=$empresaId&periodo=$periodo'), headers: await _headers());
     if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
     return {};
   }
 
   static Future<Map<String, dynamic>> getResumenApp(int empresaId, String periodo) async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/app-cliente/resumen?empresa_id=$empresaId&periodo=$periodo'),
-      headers: await _headers(),
-    );
+    final res = await http.get(Uri.parse('$baseUrl/app-cliente/resumen?empresa_id=$empresaId&periodo=$periodo'), headers: await _headers());
     if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
     return {};
   }
 
   static Future<List<dynamic>> getVentas(int empresaId, String periodo) async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/ventas?empresa_id=$empresaId&periodo=$periodo'),
-      headers: await _headers(),
-    );
+    final res = await http.get(Uri.parse('$baseUrl/ventas?empresa_id=$empresaId&periodo=$periodo'), headers: await _headers());
     if (res.statusCode == 200) return jsonDecode(res.body) as List<dynamic>;
     return [];
   }
 
   static Future<List<dynamic>> getCompras(int empresaId, String periodo) async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/compras?empresa_id=$empresaId&periodo=$periodo'),
-      headers: await _headers(),
-    );
+    final res = await http.get(Uri.parse('$baseUrl/compras?empresa_id=$empresaId&periodo=$periodo'), headers: await _headers());
     if (res.statusCode == 200) return jsonDecode(res.body) as List<dynamic>;
     return [];
   }
 
   static Future<Map<String, dynamic>> getEstadoResultados(int empresaId, String periodo) async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/reportes/estado-resultados?empresa_id=$empresaId&periodo=$periodo'),
-      headers: await _headers(),
-    );
+    final res = await http.get(Uri.parse('$baseUrl/reportes/estado-resultados?empresa_id=$empresaId&periodo=$periodo'), headers: await _headers());
     if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
     return {};
   }
@@ -100,17 +92,13 @@ class ApiService {
     final res = await http.post(
       Uri.parse('$baseUrl/app-cliente/aprobar-declaracion'),
       headers: await _headers(),
-      body: jsonEncode({
-        'empresa_id': empresaId,
-        'periodo': periodo,
-        'decision': decision,
-        'comentario': comentario,
-      }),
+      body: jsonEncode({'empresa_id': empresaId, 'periodo': periodo, 'decision': decision, 'comentario': comentario}),
     );
     final data = jsonDecode(res.body);
     return (data['mensaje'] ?? 'Respuesta registrada').toString();
   }
 
+  // SUBIDA REAL DE COMPROBANTE + FOTO DESDE CÁMARA / GALERÍA
   static Future<String> enviarGastoRemoto({
     required int empresaId,
     required String comprobante,
@@ -118,37 +106,65 @@ class ApiService {
     required double monto,
     String qrRaw = '',
     String nota = '',
+    File? foto,
   }) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/app-cliente/enviar-gasto'),
-      headers: await _headers(),
-      body: jsonEncode({
-        'empresa_id': empresaId,
-        'comprobante': comprobante,
-        'proveedor': proveedor,
-        'monto': monto,
-        'qr_raw': qrRaw,
-        'nota': nota,
-      }),
-    );
-    final data = jsonDecode(res.body);
-    return (data['mensaje'] ?? 'Comprobante enviado').toString();
+    final token = await getToken();
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/app-cliente/enviar-gasto'));
+    req.headers['Accept'] = 'application/json';
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+
+    req.fields['empresa_id'] = empresaId.toString();
+    req.fields['comprobante'] = comprobante;
+    req.fields['proveedor'] = proveedor;
+    req.fields['monto'] = monto.toStringAsFixed(2);
+    req.fields['qr_raw'] = qrRaw;
+    req.fields['nota'] = nota;
+
+    if (foto != null) {
+      req.files.add(await http.MultipartFile.fromPath('foto', foto.path));
+    }
+
+    final streamed = await req.send();
+    final body = await streamed.stream.bytesToString();
+    try {
+      final data = jsonDecode(body);
+      return (data['mensaje'] ?? data['message'] ?? 'Comprobante enviado').toString();
+    } catch (_) {
+      return streamed.statusCode < 300 ? 'Comprobante enviado al contador' : 'Error al enviar comprobante';
+    }
   }
 
-  static Future<String> consultarCfoIa(int empresaId, String periodo, String pregunta) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/ia/consultar'),
-      headers: await _headers(),
-      body: jsonEncode({
-        'empresa_id': empresaId,
-        'periodo': periodo,
-        'pregunta': pregunta,
-      }),
-    );
-    if (res.statusCode == 200) {
-      final data = jsonDecode(res.body);
-      return (data['respuesta'] ?? data['mensaje'] ?? 'Consulta procesada').toString();
+  // SUBIDA REAL DE VOUCHER DE PAGO (YAPE / PLIN / BANCO) AL ESTUDIO CONTABLE
+  static Future<String> enviarVoucherEstudio({
+    required int empresaId,
+    required String periodo,
+    required double monto,
+    required String medio,
+    String nota = '',
+    File? foto,
+  }) async {
+    final token = await getToken();
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/app-cliente/enviar-voucher-estudio'));
+    req.headers['Accept'] = 'application/json';
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+
+    req.fields['empresa_id'] = empresaId.toString();
+    req.fields['periodo'] = periodo;
+    req.fields['monto'] = monto.toStringAsFixed(2);
+    req.fields['medio'] = medio;
+    req.fields['nota'] = nota;
+
+    if (foto != null) {
+      req.files.add(await http.MultipartFile.fromPath('foto', foto.path));
     }
-    return 'No pude conectar con el asistente IA en este momento.';
+
+    final streamed = await req.send();
+    final body = await streamed.stream.bytesToString();
+    try {
+      final data = jsonDecode(body);
+      return (data['mensaje'] ?? data['message'] ?? 'Constancia enviada').toString();
+    } catch (_) {
+      return streamed.statusCode < 300 ? 'Constancia enviada al estudio' : 'Error al enviar constancia';
+    }
   }
 }

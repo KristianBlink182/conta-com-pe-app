@@ -1,18 +1,23 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../config/app_theme.dart';
+import '../../services/api_service.dart';
 
 class ComprobantesTab extends StatefulWidget {
+  final int empresaId;
   final List<dynamic> ventas;
   final List<dynamic> compras;
   final List<dynamic> buzonGastos;
-  final VoidCallback onEnviarGasto;
+  final Future<void> Function() onRefresh;
 
   const ComprobantesTab({
     super.key,
+    required this.empresaId,
     required this.ventas,
     required this.compras,
     required this.buzonGastos,
-    required this.onEnviarGasto,
+    required this.onRefresh,
   });
 
   @override
@@ -20,8 +25,143 @@ class ComprobantesTab extends StatefulWidget {
 }
 
 class _ComprobantesTabState extends State<ComprobantesTab> {
-  int _sub = 0; // 0 Ventas, 1 Compras, 2 Buzón Remoto
+  int _sub = 2; // Muestra primero los Comprobantes Enviados al Contador (o Ventas/Compras)
   String _busqueda = '';
+  final ImagePicker _picker = ImagePicker();
+
+  void _abrirModalEnviarFoto() {
+    final compCtrl = TextEditingController();
+    final provCtrl = TextEditingController();
+    final montCtrl = TextEditingController();
+    final notaCtrl = TextEditingController();
+    File? fotoElegida;
+    bool enviando = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ContaColors.navyCard,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('📷 Enviar Comprobante con Foto al Contador', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 6),
+                Text('Toma foto a tu factura o boleta, o elígela de tu galería. Tu contador la recibirá al instante en su panel.', style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7))),
+                const SizedBox(height: 14),
+
+                // BOTONES CÁMARA / GALERÍA REALES
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.camera_alt_rounded, color: ContaColors.tealGlow),
+                        label: const Text('Tomar Foto', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        style: OutlinedButton.styleFrom(side: const BorderSide(color: ContaColors.tealGlow), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        onPressed: () async {
+                          final x = await _picker.pickImage(source: ImageSource.camera, imageQuality: 75);
+                          if (x != null) setModalState(() => fotoElegida = File(x.path));
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.photo_library_rounded, color: ContaColors.orangeAcc),
+                        label: const Text('Galería', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        style: OutlinedButton.styleFrom(side: const BorderSide(color: ContaColors.orangeAcc), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        onPressed: () async {
+                          final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+                          if (x != null) setModalState(() => fotoElegida = File(x.path));
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (fotoElegida != null) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.file(fotoElegida!, height: 140, width: double.infinity, fit: BoxFit.cover),
+                  ),
+                ],
+                const SizedBox(height: 12),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: compCtrl,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(labelText: 'Serie-N° (F001-123)', filled: true, fillColor: ContaColors.navyDeep, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: montCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(color: ContaColors.tealGlow, fontWeight: FontWeight.bold),
+                        decoration: InputDecoration(labelText: 'Total S/', filled: true, fillColor: ContaColors.navyDeep, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: provCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(labelText: 'Proveedor o RUC', filled: true, fillColor: ContaColors.navyDeep, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: notaCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(labelText: 'Concepto (Ej: Combustible / Mercadería)', filled: true, fillColor: ContaColors.navyDeep, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+                ),
+                const SizedBox(height: 16),
+
+                ElevatedButton.icon(
+                  icon: enviando
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.cloud_upload_rounded),
+                  label: Text(enviando ? 'Subiendo foto y datos...' : 'Enviar al Contador', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  style: ElevatedButton.styleFrom(backgroundColor: ContaColors.orangeAcc, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  onPressed: enviando ? null : () async {
+                    final monto = double.tryParse(montCtrl.text) ?? 0;
+                    if (compCtrl.text.trim().isEmpty || provCtrl.text.trim().isEmpty || monto <= 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Completa Serie-N°, Proveedor y Total S/')));
+                      return;
+                    }
+                    setModalState(() => enviando = true);
+                    final msg = await ApiService.enviarGastoRemoto(
+                      empresaId: widget.empresaId,
+                      comprobante: compCtrl.text.trim(),
+                      proveedor: provCtrl.text.trim(),
+                      monto: monto,
+                      nota: notaCtrl.text.trim(),
+                      foto: fotoElegida,
+                    );
+                    if (!mounted) return;
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ $msg'), backgroundColor: ContaColors.tealMain));
+                    setState(() => _sub = 2);
+                    widget.onRefresh();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,15 +170,33 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
 
     return Column(
       children: [
+        // BOTÓN INTEGRADO ARRIBA (NO FLOTA NI TAPA NINGUNA TARJETA)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _abrirModalEnviarFoto,
+              icon: const Icon(Icons.camera_alt_rounded),
+              label: const Text('Fotografiar / Enviar Comprobante al Contador', style: TextStyle(fontWeight: FontWeight.w800)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: ContaColors.orangeAcc,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: Row(
             children: [
+              _chipBtn('Enviados (${widget.buzonGastos.length})', 2),
+              const SizedBox(width: 8),
               _chipBtn('Ventas (${widget.ventas.length})', 0),
               const SizedBox(width: 8),
               _chipBtn('Compras (${widget.compras.length})', 1),
-              const SizedBox(width: 8),
-              _chipBtn('Enviados (${widget.buzonGastos.length})', 2),
             ],
           ),
         ),
@@ -56,33 +214,25 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
         ),
         Expanded(
           child: filtrados.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.receipt_long_rounded, size: 48, color: Colors.grey),
-                      const SizedBox(height: 10),
-                      const Text('No hay comprobantes en esta vista'),
-                      if (_sub == 2) ...[
-                        const SizedBox(height: 10),
-                        ElevatedButton(onPressed: widget.onEnviarGasto, child: const Text('Enviar mi primer gasto / QR')),
-                      ]
-                    ],
-                  ),
-                )
+              ? const Center(child: Text('No hay comprobantes registrados en esta vista.', style: TextStyle(color: Colors.grey)))
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 95),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                   itemCount: filtrados.length,
                   itemBuilder: (_, i) {
                     final x = filtrados[i] as Map<String, dynamic>;
                     if (_sub == 2) {
+                      final listo = (x['estado'] ?? '') == 'CONTABILIZADO';
+                      final tieneFoto = (x['foto_url'] ?? '').toString().isNotEmpty;
                       return Card(
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
-                          leading: const CircleAvatar(backgroundColor: ContaColors.orangeAcc, child: Icon(Icons.cloud_upload_rounded, color: Colors.white, size: 18)),
+                          leading: CircleAvatar(
+                            backgroundColor: listo ? ContaColors.tealMain : ContaColors.orangeAcc,
+                            child: Icon(tieneFoto ? Icons.photo_camera_rounded : Icons.receipt_rounded, color: Colors.white, size: 18),
+                          ),
                           title: Text('${x['comprobante']} • ${x['proveedor']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          subtitle: Text('${x['fecha']} • ${x['estado']}', style: const TextStyle(fontSize: 11, color: ContaColors.tealGlow)),
-                          trailing: Text('S/ ${(x['monto'] ?? 0).toString()}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                          subtitle: Text('${x['fecha']} • ${x['estado']}${tieneFoto ? ' • 📷 Foto adjunta' : ''}', style: TextStyle(fontSize: 11, color: listo ? ContaColors.tealGlow : ContaColors.orangeAcc)),
+                          trailing: Text('S/ ${((x['monto'] ?? 0) as num).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
                         ),
                       );
                     }
@@ -118,12 +268,9 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
         onTap: () => setState(() => _sub = idx),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? ContaColors.tealMain : Colors.white10,
-            borderRadius: BorderRadius.circular(12),
-          ),
+          decoration: BoxDecoration(color: active ? ContaColors.tealMain : Colors.white10, borderRadius: BorderRadius.circular(12)),
           alignment: Alignment.center,
-          child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: active ? Colors.white : Colors.grey)),
+          child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: active ? Colors.white : Colors.grey)),
         ),
       ),
     );
