@@ -132,7 +132,7 @@ class ApiService {
     } catch (_) {
       return streamed.statusCode < 300 ? 'Comprobante enviado al contador' : 'Error al enviar comprobante';
   }
-
+}
   // LECTURA AUTOMÁTICA DE FOTO CON GEMINI VISION (EN BACKEND LARAVEL)
   static Future<Map<String, dynamic>> leerComprobanteIa(File foto) async {
     try {
