@@ -36,6 +36,43 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
     final notaCtrl = TextEditingController();
     File? fotoElegida;
     bool enviando = false;
+    bool leyendoIa = false;
+    String estadoIa = '';
+
+    Future<void> elegirYLeer(ImageSource src, StateSetter setModalState) async {
+      final x = await _picker.pickImage(source: src, imageQuality: 80);
+      if (x == null) return;
+      final archivo = File(x.path);
+      setModalState(() {
+        fotoElegida = archivo;
+        leyendoIa = true;
+        estadoIa = 'Leyendo comprobante con IA...';
+      });
+      final res = await ApiService.leerComprobanteIa(archivo);
+      if (!mounted) return;
+      setModalState(() {
+        leyendoIa = false;
+        if (res['ok'] == true) {
+          final d = Map<String, dynamic>.from(res['datos'] as Map);
+          final comp = (d['comprobante'] ?? '').toString().trim();
+          final prov = (d['proveedor'] ?? '').toString().trim();
+          final ruc = (d['ruc'] ?? '').toString().trim();
+          final monto = double.tryParse('${d['monto'] ?? 0}') ?? 0;
+          final conc = (d['concepto'] ?? '').toString().trim();
+
+          if (comp.isNotEmpty) compCtrl.text = comp;
+          if (prov.isNotEmpty || ruc.isNotEmpty) {
+            provCtrl.text = (prov.isNotEmpty && ruc.isNotEmpty) ? '$prov ($ruc)' : (prov.isNotEmpty ? prov : ruc);
+          }
+          if (monto > 0) montCtrl.text = monto.toStringAsFixed(2);
+          if (conc.isNotEmpty) notaCtrl.text = conc;
+
+          estadoIa = '✨ Datos detectados automáticamente. Revisa y envía.';
+        } else {
+          estadoIa = (res['mensaje'] ?? 'Completa manualmente o envía solo la foto.').toString();
+        }
+      });
+    }
 
     showModalBottomSheet(
       context: context,
@@ -55,7 +92,7 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
                 Text('Toma foto a tu factura o boleta, o elígela de tu galería. Tu contador la recibirá al instante en su panel.', style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7))),
                 const SizedBox(height: 14),
 
-                // BOTONES CÁMARA / GALERÍA REALES
+                // BOTONES CÁMARA / GALERÍA REALES + AUTO-LECTURA IA
                 Row(
                   children: [
                     Expanded(
@@ -63,10 +100,7 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
                         icon: const Icon(Icons.camera_alt_rounded, color: ContaColors.tealGlow),
                         label: const Text('Tomar Foto', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         style: OutlinedButton.styleFrom(side: const BorderSide(color: ContaColors.tealGlow), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                        onPressed: () async {
-                          final x = await _picker.pickImage(source: ImageSource.camera, imageQuality: 75);
-                          if (x != null) setModalState(() => fotoElegida = File(x.path));
-                        },
+                        onPressed: leyendoIa ? null : () => elegirYLeer(ImageSource.camera, setModalState),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -75,14 +109,28 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
                         icon: const Icon(Icons.photo_library_rounded, color: ContaColors.orangeAcc),
                         label: const Text('Galería', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         style: OutlinedButton.styleFrom(side: const BorderSide(color: ContaColors.orangeAcc), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                        onPressed: () async {
-                          final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
-                          if (x != null) setModalState(() => fotoElegida = File(x.path));
-                        },
+                        onPressed: leyendoIa ? null : () => elegirYLeer(ImageSource.gallery, setModalState),
                       ),
                     ),
                   ],
                 ),
+                if (estadoIa.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: leyendoIa ? Colors.blueGrey.withOpacity(0.25) : (estadoIa.startsWith('✨') ? ContaColors.tealMain.withOpacity(0.22) : ContaColors.orangeAcc.withOpacity(0.18)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        if (leyendoIa) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: ContaColors.tealGlow)),
+                        if (leyendoIa) const SizedBox(width: 8),
+                        Expanded(child: Text(estadoIa, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600))),
+                      ],
+                    ),
+                  ),
+                ],
 
                 if (fotoElegida != null) ...[
                   const SizedBox(height: 12),
@@ -135,8 +183,8 @@ class _ComprobantesTabState extends State<ComprobantesTab> {
                   style: ElevatedButton.styleFrom(backgroundColor: ContaColors.orangeAcc, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   onPressed: enviando ? null : () async {
                     final monto = double.tryParse(montCtrl.text) ?? 0;
-                    if (compCtrl.text.trim().isEmpty || provCtrl.text.trim().isEmpty || monto <= 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Completa Serie-N°, Proveedor y Total S/')));
+                    if (fotoElegida == null && (compCtrl.text.trim().isEmpty || provCtrl.text.trim().isEmpty || monto <= 0)) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Toma una foto o completa Serie-N°, Proveedor y Total S/')));
                       return;
                     }
                     setModalState(() => enviando = true);

@@ -131,6 +131,26 @@ class ApiService {
       return (data['mensaje'] ?? data['message'] ?? 'Comprobante enviado').toString();
     } catch (_) {
       return streamed.statusCode < 300 ? 'Comprobante enviado al contador' : 'Error al enviar comprobante';
+  }
+
+  // LECTURA AUTOMÁTICA DE FOTO CON GEMINI VISION (EN BACKEND LARAVEL)
+  static Future<Map<String, dynamic>> leerComprobanteIa(File foto) async {
+    try {
+      final token = await getToken();
+      final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/app-cliente/leer-comprobante-ia'));
+      req.headers['Accept'] = 'application/json';
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(await http.MultipartFile.fromPath('foto', foto.path));
+
+      final streamed = await req.send().timeout(const Duration(seconds: 30));
+      final body = await streamed.stream.bytesToString();
+      final data = jsonDecode(body);
+      if (streamed.statusCode == 200 && data is Map && data['ok'] == true && data['datos'] is Map) {
+        return {'ok': true, 'datos': Map<String, dynamic>.from(data['datos'])};
+      }
+      return {'ok': false, 'mensaje': (data is Map ? (data['mensaje'] ?? 'No se pudo leer la foto') : 'Error de lectura').toString()};
+    } catch (_) {
+      return {'ok': false, 'mensaje': 'No se pudo leer automáticamente. Puedes llenar los datos o enviar solo la foto.'};
     }
   }
 
