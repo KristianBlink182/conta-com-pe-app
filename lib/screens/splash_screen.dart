@@ -48,7 +48,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 
   String _textoEstado(double v) {
-    if (v < 0.28) return 'Conectando con conta.com.pe Cloud...';
+    if (v < 0.28) return 'Conectando con Conta Perú Servidor...';
     if (v < 0.58) return 'Sincronizando indicadores SUNAT en vivo...';
     if (v < 0.86) return 'Verificando bóveda de comprobantes...';
     return '¡Inteligencia Financiera lista!';
@@ -83,44 +83,31 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   const Spacer(flex: 2),
                   ScaleTransition(
                     scale: _scaleLogo,
-                    child: Container(
-                      width: 112,
-                      height: 112,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [ContaColors.navyBrand, ContaColors.tealMain],
-                        ),
-                        border: Border.all(color: ContaColors.tealGlow.withOpacity(0.55), width: 2),
-                        boxShadow: [
-                          BoxShadow(color: ContaColors.tealBright.withOpacity(0.35), blurRadius: 34, spreadRadius: 2),
-                        ],
-                      ),
-                      child: const Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Icon(Icons.bar_chart_rounded, size: 54, color: Colors.white),
-                          Positioned(
-                            top: 16,
-                            right: 16,
-                            child: Icon(Icons.trending_up_rounded, size: 30, color: ContaColors.orangeAcc),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -0.8),
-                      children: [
-                        TextSpan(text: 'conta', style: TextStyle(color: Colors.white)),
-                        TextSpan(text: '.com.pe', style: TextStyle(color: ContaColors.tealGlow)),
+                   child: Container(
+                    width: 120,
+                    height: 120,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(30),
+                      color: ContaColors.navyBrand.withOpacity(0.75),
+                      border: Border.all(color: ContaColors.tealGlow.withOpacity(0.45), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(color: ContaColors.tealBright.withOpacity(0.28), blurRadius: 34, spreadRadius: 2),
                       ],
                     ),
+                    child: Image.asset('assets/images/icono-conta.png', fit: BoxFit.contain),
                   ),
+                ),
+                const SizedBox(height: 24),
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -0.8),
+                    children: [
+                      TextSpan(text: 'Conta ', style: TextStyle(color: Colors.white)),
+                      TextSpan(text: 'Perú', style: TextStyle(color: ContaColors.tealGlow)),
+                    ],
+                  ),
+                ),
                   const SizedBox(height: 6),
                   Text(
                     'Inteligencia Financiera en Tiempo Real',

@@ -1,5 +1,5 @@
 name: cliente_contable_app
-description: "conta.com.pe — Inteligencia Financiera (App Clientes)"
+description: "Conta Perú — Inteligencia Financiera (App Clientes)"
 publish_to: 'none'
 version: 1.0.1+4
 
@@ -22,3 +22,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/icono-conta.png
