@@ -197,8 +197,7 @@ class _HomeShellState extends State<HomeShell> {
         liquidacion: _liquidacion,
       ),
       MiEstudioTab(
-        empresaId: empId,
-        periodo: _periodo,
+        empresa: _empresaActiva,
         estudio: (_resumenApp['estudio'] as Map<String, dynamic>?) ?? {},
         onRefresh: _cargarTodo,
       ),
